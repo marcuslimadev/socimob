@@ -18,13 +18,16 @@ Schedule::call(function () {
 })->everyMinute()->name('scheduler-health');
 
 // Migrated schedules from Lumen Console/Kernel.php
-Schedule::command('properties:sync')
-    ->dailyAt('03:00')
-    ->withoutOverlapping();
-
-Schedule::command('properties:ensure')
-    ->dailyAt('03:30')
-    ->withoutOverlapping();
+// DESLIGADOS: o Imobi Brasil foi desativado. Esses comandos usam o Imobi como fonte principal, reescreveriam
+// as fotos de volta para o CDN morto (desfazendo properties:mirror-images) e mandariam para a lixeira os
+// imoveis que a fonte nao listar. Reativar so depois de trocar a fonte do sync.
+// Schedule::command('properties:sync')
+//     ->dailyAt('03:00')
+//     ->withoutOverlapping();
+//
+// Schedule::command('properties:ensure')
+//     ->dailyAt('03:30')
+//     ->withoutOverlapping();
 
 Schedule::command('analytics:prune')
     ->daily()

@@ -31,6 +31,7 @@ import { cn } from '@/lib/utils';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { collectPropertyImages, dropFailedImages } from '@/lib/propertyImages';
 
 // Fix Leaflet default icon
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -1266,22 +1267,7 @@ export default function ClientPortal() {
     }).format(value);
   };
 
-  const getPhotos = (property: Property): string[] => {
-    const photos: string[] = [];
-    if (property.imagem_destaque) {
-      photos.push(property.imagem_destaque);
-    }
-    if (property.fotos) {
-      photos.push(...property.fotos
-        .sort((a, b) => Number(b.destaque) - Number(a.destaque))
-        .map((f) => f.url)
-        .filter((url) => !photos.includes(url)));
-    }
-    if (property.imagens) {
-      photos.push(...property.imagens.filter((img) => !photos.includes(img)));
-    }
-    return photos;
-  };
+  const getPhotos = (property: Property): string[] => dropFailedImages(collectPropertyImages(property));
 
   const generateDescription = (property: Property) => {
     const tipo = property.tipo_imovel?.toLowerCase() || 'imóvel';

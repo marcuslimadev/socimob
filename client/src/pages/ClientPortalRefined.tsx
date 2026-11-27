@@ -5,6 +5,8 @@ import { ArrowUpRight, BadgeCheck, Bath, BedDouble, Calculator, Car, ChevronDown
 import api from '@/lib/api';
 import { fetchTenantBranding, TenantBranding } from '@/lib/tenantBranding';
 import { getPortalTemplate } from '@/lib/portalTemplates';
+import { collectPropertyImages, dropFailedImages, useImageFailures } from '@/lib/propertyImages';
+import { PropertyImage, PropertyImagePlaceholder } from '@/components/PropertyImage';
 
 const PORTAL_RETURN_STATE_KEY = 'portal:return-state';
 const PROPERTIES_PER_PAGE = 12;
@@ -113,12 +115,9 @@ function getPurposeKind(property: Property): PurposeKind {
   return 'imovel';
 }
 
+/** Fotos utilizáveis do imóvel: sem vídeo, com host corrigido e sem as que já falharam nesta sessão. */
 function normalizeImages(property: Property): string[] {
-  const list: string[] = [];
-  if (property.imagem_destaque) list.push(property.imagem_destaque);
-  if (property.fotos?.length) list.push(...property.fotos.map((item) => item.url));
-  if (property.imagens?.length) list.push(...property.imagens);
-  return Array.from(new Set(list.filter(Boolean)));
+  return dropFailedImages(collectPropertyImages(property));
 }
 
 function formatPrice(property: Property): string {
@@ -349,6 +348,8 @@ export default function ClientPortalRefined() {
   const [currentPage, setCurrentPage] = useState(initialFilters.currentPage);
   const [venderOpen, setVenderOpen] = useState(false);
   const [catalogPhotoIndexes, setCatalogPhotoIndexes] = useState<Record<number, number>>({});
+  // Re-renderiza quando alguma foto falha, para ela sair dos cards em vez de ficar como imagem quebrada.
+  useImageFailures();
   const [leadModalProperty, setLeadModalProperty] = useState<Property | null>(null);
   const [leadModalSource, setLeadModalSource] = useState<'card' | 'mascot'>('card');
   const [leadName, setLeadName] = useState('');
@@ -451,7 +452,7 @@ export default function ClientPortalRefined() {
         const response = await api.get('/portal/imoveis');
         const data = response.data?.data || response.data || [];
         const items = Array.isArray(data)
-          ? data.filter((property) => normalizeImages(property).length > 0)
+          ? data.filter((property) => collectPropertyImages(property).length > 0)
           : [];
         setProperties(items);
       } finally {
@@ -494,7 +495,7 @@ export default function ClientPortalRefined() {
     };
     const socialImage = isExclusiva
       ? 'https://exclusivalarimoveis.com/images/og-exclusiva.png'
-      : toAbsoluteUrl(tenant.logo_url || tenant.logo || normalizeImages(properties[0] || {} as Property)[0]);
+      : toAbsoluteUrl(tenant.logo_url || tenant.logo || collectPropertyImages(properties[0] || {} as Property)[0]);
     const setMeta = (selector: string, attribute: 'name' | 'property', key: string, content: string) => {
       const element = document.head.querySelector<HTMLMetaElement>(selector) || document.createElement('meta');
       element.setAttribute(attribute, key);
@@ -1490,7 +1491,11 @@ export default function ClientPortalRefined() {
                       <tr key={property.id} className="align-top hover:bg-slate-50">
                         <td className="px-2 py-3 sm:px-4">
                           <button type="button" onClick={() => handleOpenPropertyDetail(property.id)} className="block overflow-hidden rounded-md border border-slate-200">
-                            <img src={images[0]} alt={property.titulo} className="h-16 w-[70px] object-cover sm:h-16 sm:w-24" loading="lazy" />
+                            <div className="h-16 w-[70px] sm:w-24">
+                              {images[0]
+                                ? <PropertyImage src={images[0]} alt={property.titulo} className="h-full w-full object-cover" loading="lazy" />
+                                : <PropertyImagePlaceholder />}
+                            </div>
                           </button>
                         </td>
                         <td className="min-w-0 px-2 py-3 sm:px-4">
@@ -1537,7 +1542,9 @@ export default function ClientPortalRefined() {
                 transition={{ duration: 0.35, delay: Math.min(index * 0.04, 0.2) }}
               >
                 <div className={`relative ${portalTemplate.catalogMode === 'list' ? 'h-64 md:h-full' : portalTemplate.cardImage}`}>
-                  <img src={activeImage} alt={property.titulo} className="w-full h-full object-cover transition duration-700 group-hover:scale-105" loading="lazy" />
+                  {activeImage
+                    ? <PropertyImage src={activeImage} alt={property.titulo} className="w-full h-full object-cover transition duration-700 group-hover:scale-105" loading="lazy" />
+                    : <PropertyImagePlaceholder />}
                   <span className="absolute left-3 top-3 rounded-full border border-white/30 bg-black/35 px-3 py-1 text-[10px] uppercase tracking-[0.12em] text-white">
                     {getPurpose(property)}
                   </span>
@@ -1568,7 +1575,7 @@ export default function ClientPortalRefined() {
                             onClick={() => setCatalogPhotoIndexes((current) => ({ ...current, [property.id]: imageIndex }))}
                             className={`h-10 w-12 shrink-0 overflow-hidden rounded-lg border transition ${imageIndex === activePhotoIndex ? 'border-white ring-2 ring-white/70' : 'border-white/35 opacity-80 hover:opacity-100'}`}
                           >
-                            <img src={thumbImage} alt={`Miniatura ${imageIndex + 1}`} className="h-full w-full object-cover" loading="lazy" />
+                            <PropertyImage src={thumbImage} alt={`Miniatura ${imageIndex + 1}`} className="h-full w-full object-cover" loading="lazy" />
                           </button>
                         ))}
                       </div>

@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Models\VistoriaSolicitacao;
 use App\Services\PropertyLikesTablesManager;
 use App\Services\VisitSchedulingService;
+use App\Support\PropertyMedia;
 use App\Support\SimpleAuthToken;
 use Illuminate\Support\Str;
 use Illuminate\Http\Request;
@@ -197,7 +198,8 @@ class PortalController extends Controller
             $data['proprietario_observacoes']
         );
 
-        return $data;
+        // Fotos: sem vídeo na lista, host com TLS válido e https (ver PropertyMedia).
+        return PropertyMedia::sanitizePayload($data);
     }
 
     /**

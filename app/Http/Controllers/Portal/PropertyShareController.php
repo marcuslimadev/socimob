@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Portal;
 
 use App\Http\Controllers\Controller;
 use App\Models\Property;
+use App\Support\PropertyMedia;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -41,7 +42,7 @@ class PropertyShareController extends Controller
         $siteName = $tenant->name ?: 'Portal Imobiliário';
         $title = trim(($property->titulo ?: 'Imóvel') . ' | ' . $siteName);
         $description = $this->buildDescription($property);
-        $image = $property->imagem_destaque ?: optional($property->fotos->first())->url;
+        $image = PropertyMedia::sanitizePayload($property->toArray())['imagem_destaque'];
         $url = rtrim($request->getSchemeAndHttpHost(), '/') . "/portal/imovel/{$property->id}";
 
         return response($this->injectMetaTags($html, $title, $description, $image, $url, $siteName), 200)

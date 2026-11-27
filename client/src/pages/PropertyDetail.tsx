@@ -21,6 +21,8 @@ import {
 import { toast } from 'sonner';
 import api from '@/lib/api';
 import { fetchTenantBranding, TenantBranding } from '@/lib/tenantBranding';
+import { collectPropertyImages, dropFailedImages, fixImageUrl, isVideoUrl, useImageFailures } from '@/lib/propertyImages';
+import { PropertyImage } from '@/components/PropertyImage';
 
 const PORTAL_RETURN_STATE_KEY = 'portal:return-state';
 
@@ -63,34 +65,11 @@ interface Property {
   endereco_publico?: string;
 }
 
+/** Mídia do imóvel (fotos e vídeos): host corrigido, sem duplicatas e sem as fotos que já falharam. */
 function normalizeImages(propertyData: Property): Array<{ url: string; destaque: boolean }> {
-  const photos: Array<{ url: string; destaque: boolean }> = [];
-
-  if (propertyData.imagem_destaque) {
-    photos.push({ url: propertyData.imagem_destaque, destaque: true });
-  }
-
-  if (propertyData.fotos?.length) {
-    for (const foto of propertyData.fotos) {
-      if (!photos.some((item) => item.url === foto.url)) {
-        photos.push(foto);
-      }
-    }
-  }
-
-  if (propertyData.imagens?.length) {
-    for (const image of propertyData.imagens) {
-      if (!photos.some((item) => item.url === image)) {
-        photos.push({ url: image, destaque: false });
-      }
-    }
-  }
-
-  return photos;
-}
-
-function isVideoUrl(url: string): boolean {
-  return /\.(mp4|mov|m4v|avi|webm|mkv)(\?.*)?$/i.test(url);
+  const cover = fixImageUrl(propertyData.imagem_destaque);
+  return dropFailedImages(collectPropertyImages(propertyData, { includeVideos: true }))
+    .map((url) => ({ url, destaque: url === cover }));
 }
 
 function fixMojibake(value: string): string {
@@ -278,6 +257,8 @@ export default function PropertyDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  // Re-renderiza quando uma foto falha, para ela sair da galeria em vez de ficar como imagem quebrada.
+  useImageFailures();
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const [isLiked, setIsLiked] = useState(false);
 
@@ -430,7 +411,7 @@ export default function PropertyDetail() {
   }
 
   const images = normalizeImages(property);
-  const displayImage = selectedImage || images[0]?.url || null;
+  const displayImage = (selectedImage && images.some((item) => item.url === selectedImage) ? selectedImage : images[0]?.url) || null;
   const displayIsVideo = displayImage ? isVideoUrl(displayImage) : false;
   const selectedIndex = Math.max(0, images.findIndex((item) => item.url === displayImage));
   const viewerImage = viewerIndex !== null ? images[viewerIndex] : null;
@@ -479,7 +460,7 @@ export default function PropertyDetail() {
 
       <section className="relative overflow-hidden" style={{ background: 'linear-gradient(115deg, #0f172a 0%, #0a0d16 100%)' }}>
         {displayImage && !displayIsVideo && (
-          <img src={displayImage} alt={property.titulo} className="absolute inset-0 w-full h-full object-cover opacity-25" />
+          <PropertyImage src={displayImage} alt={property.titulo} className="absolute inset-0 w-full h-full object-cover opacity-25" />
         )}
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_15%,rgba(255,255,255,0.16),transparent_34%)]" />
 
@@ -520,7 +501,7 @@ export default function PropertyDetail() {
                       className="h-full w-full cursor-zoom-in"
                       aria-label="Abrir foto em tamanho grande"
                     >
-                      <img src={displayImage} alt={property.titulo} className="w-full h-full object-cover" />
+                      <PropertyImage src={displayImage} alt={property.titulo} className="w-full h-full object-cover" />
                     </button>
                   )
                 ) : (
@@ -590,7 +571,7 @@ export default function PropertyDetail() {
                         <span className="text-white text-xs font-semibold">VIDEO</span>
                       </div>
                     ) : (
-                      <img src={foto.url} alt={`Foto ${index + 1}`} className="w-full h-full object-cover" />
+                      <PropertyImage src={foto.url} alt={`Foto ${index + 1}`} className="w-full h-full object-cover" />
                     )}
                   </button>
                 ))}
@@ -822,7 +803,7 @@ export default function PropertyDetail() {
                   className="mx-auto max-h-[calc(100vh-8rem)] max-w-full rounded-lg bg-black object-contain"
                 />
               ) : (
-                <img
+                <PropertyImage
                   src={viewerImage.url}
                   alt={`${property.titulo} - foto ${(viewerIndex || 0) + 1}`}
                   className="mx-auto max-h-[calc(100vh-8rem)] max-w-full rounded-lg object-contain"
