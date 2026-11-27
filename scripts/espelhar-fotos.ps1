@@ -14,10 +14,14 @@ A senha SSH vem de SOCIMOB_SSH_PASSWORD no ambiente ou em .env.deploy.local (com
   .\scripts\espelhar-fotos.ps1                    # simulacao
   .\scripts\espelhar-fotos.ps1 -Apply             # grava
   .\scripts\espelhar-fotos.ps1 -Apply -Property 551   # so um imovel (teste)
+  .\scripts\espelhar-fotos.ps1 -Apply -Background     # tudo, solto no servidor
+  .\scripts\espelhar-fotos.ps1 -Log                   # acompanha a execucao em background
 #>
 [CmdletBinding()]
 param(
   [switch]$Apply,
+  [switch]$Background,   # roda solto no servidor (nohup) e grava o log; queda de conexao nao interrompe
+  [switch]$Log,          # mostra o fim do log da execucao em background e se ainda esta rodando
   [int]$Property = 0,
   [string]$SshHost = '145.223.105.168',
   [int]$Port = 65002,
@@ -55,6 +59,23 @@ if (-not $php) { throw 'Nao encontrei um PHP em /opt/alt no servidor.' }
 $args2 = ''
 if ($Apply) { $args2 += ' --apply' }
 if ($Property -gt 0) { $args2 += " --property=$Property" }
+
+# O colchete em image[s] evita que o pgrep case com a propria linha de comando do shell SSH.
+$check = "pgrep -f 'properties:mirror-image[s]' >/dev/null && echo RODANDO || echo PARADO"
+
+if ($Log) {
+  Invoke-Remote "cd '$RemoteBase' && echo STATUS: `$($check); tail -n 25 storage/logs/mirror-images-run.log 2>/dev/null"
+  return
+}
+
+if ($Background) {
+  if (-not $Apply) { throw '-Background so faz sentido com -Apply.' }
+  $state = (& $plink -batch -pw $password -P $Port -hostkey $HostKeyFingerprint "$User@$SshHost" $check | Select-Object -Last 1).Trim()
+  if ($state -eq 'RODANDO') { Write-Host 'Ja ha uma execucao em andamento. Use -Log para acompanhar.' -ForegroundColor Yellow; return }
+  Invoke-Remote "cd '$RemoteBase' && nohup $php artisan properties:mirror-images$args2 > storage/logs/mirror-images-run.log 2>&1 < /dev/null & echo INICIADO"
+  Write-Host 'Acompanhe com: .\scripts\espelhar-fotos.ps1 -Log' -ForegroundColor Cyan
+  return
+}
 
 Write-Host ($(if ($Apply) { '=== APLICANDO espelhamento ===' } else { '=== SIMULACAO (nada sera gravado) ===' })) -ForegroundColor Cyan
 Invoke-Remote "cd '$RemoteBase' && $php artisan properties:mirror-images$args2"
