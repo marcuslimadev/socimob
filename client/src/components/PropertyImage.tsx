@@ -1,17 +1,46 @@
-import type { ImgHTMLAttributes } from 'react';
+import { useEffect, useState, type ImgHTMLAttributes } from 'react';
 import { reportImageFailure } from '@/lib/propertyImages';
+import { thumbnailUrl, type ThumbWidth } from '@/lib/thumbnail';
+
+type PropertyImageProps = ImgHTMLAttributes<HTMLImageElement> & {
+  src: string;
+  /**
+   * Largura da miniatura (160, 320 ou 640). Use em cards, tabelas e tiras de miniaturas: o servidor entrega
+   * uma versão reduzida e em cache da foto em vez do original (PNGs de vários MB). Se a miniatura falhar,
+   * cai para o original antes de a foto ser dada como quebrada.
+   */
+  thumb?: ThumbWidth;
+  /** Foto acima da dobra (LCP): carrega já, com prioridade alta, em vez de lazy. */
+  priority?: boolean;
+};
 
 /**
  * <img> de foto de imóvel. Se a foto falhar (404, host fora do ar, formato inválido), ela é registrada
  * como quebrada e some das listas que usam dropFailedImages(); nunca fica o ícone de imagem quebrada.
  */
-export function PropertyImage({ src, onError, ...rest }: ImgHTMLAttributes<HTMLImageElement> & { src: string }) {
+export function PropertyImage({ src, thumb, priority, onError, loading, ...rest }: PropertyImageProps) {
+  const [thumbFailed, setThumbFailed] = useState(false);
+
+  useEffect(() => {
+    setThumbFailed(false);
+  }, [src, thumb]);
+
+  const useThumb = Boolean(thumb) && !thumbFailed;
+  const finalSrc = useThumb ? thumbnailUrl(src, thumb) : src;
+
   return (
     <img
       {...rest}
-      src={src}
+      src={finalSrc}
       decoding="async"
+      loading={priority ? 'eager' : (loading ?? 'lazy')}
+      fetchPriority={priority ? 'high' : rest.fetchPriority}
       onError={(event) => {
+        // Miniatura indisponível (foto externa, servidor sem GD...): tenta o original uma vez.
+        if (useThumb && finalSrc !== src) {
+          setThumbFailed(true);
+          return;
+        }
         reportImageFailure(src);
         onError?.(event);
       }}

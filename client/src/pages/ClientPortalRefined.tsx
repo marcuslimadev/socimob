@@ -1345,8 +1345,11 @@ export default function ClientPortalRefined() {
         {/* Parallax background */}
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
           <img
-            src="https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1920&q=80"
+            src="/images/portal-hero.jpg"
             alt="Imóveis de alto padrão"
+            width={1920}
+            height={1274}
+            fetchPriority="high"
             className="parallax-bg absolute left-0 w-full object-cover opacity-60"
             style={{ height: '160%', top: '-30%', willChange: 'transform' }}
           />
@@ -1493,7 +1496,7 @@ export default function ClientPortalRefined() {
                           <button type="button" onClick={() => handleOpenPropertyDetail(property.id)} className="block overflow-hidden rounded-md border border-slate-200">
                             <div className="h-16 w-[70px] sm:w-24">
                               {images[0]
-                                ? <PropertyImage src={images[0]} alt={property.titulo} className="h-full w-full object-cover" loading="lazy" />
+                                ? <PropertyImage src={images[0]} thumb={320} alt={property.titulo} className="h-full w-full object-cover" loading="lazy" />
                                 : <PropertyImagePlaceholder />}
                             </div>
                           </button>
@@ -1543,7 +1546,7 @@ export default function ClientPortalRefined() {
               >
                 <div className={`relative ${portalTemplate.catalogMode === 'list' ? 'h-64 md:h-full' : portalTemplate.cardImage}`}>
                   {activeImage
-                    ? <PropertyImage src={activeImage} alt={property.titulo} className="w-full h-full object-cover transition duration-700 group-hover:scale-105" loading="lazy" />
+                    ? <PropertyImage src={activeImage} thumb={640} priority={index < 3 && activePhotoIndex === 0} alt={property.titulo} className="w-full h-full object-cover transition duration-700 group-hover:scale-105" loading="lazy" />
                     : <PropertyImagePlaceholder />}
                   <span className="absolute left-3 top-3 rounded-full border border-white/30 bg-black/35 px-3 py-1 text-[10px] uppercase tracking-[0.12em] text-white">
                     {getPurpose(property)}
@@ -1575,7 +1578,7 @@ export default function ClientPortalRefined() {
                             onClick={() => setCatalogPhotoIndexes((current) => ({ ...current, [property.id]: imageIndex }))}
                             className={`h-10 w-12 shrink-0 overflow-hidden rounded-lg border transition ${imageIndex === activePhotoIndex ? 'border-white ring-2 ring-white/70' : 'border-white/35 opacity-80 hover:opacity-100'}`}
                           >
-                            <PropertyImage src={thumbImage} alt={`Miniatura ${imageIndex + 1}`} className="h-full w-full object-cover" loading="lazy" />
+                            <PropertyImage src={thumbImage} thumb={160} alt={`Miniatura ${imageIndex + 1}`} className="h-full w-full object-cover" loading="lazy" />
                           </button>
                         ))}
                       </div>
@@ -1681,8 +1684,10 @@ export default function ClientPortalRefined() {
         <div className="rounded-3xl overflow-hidden border border-black/10 shadow-[0_16px_52px_rgba(15,23,42,0.12)] grid lg:grid-cols-2">
           <div className="relative h-56 sm:h-64 lg:h-auto">
             <img
-              src="https://images.unsplash.com/photo-1570129477492-45c003edd2be?auto=format&fit=crop&w=900&q=80"
+              src="/images/portal-como-vender.jpg"
               alt="Venda seu imóvel"
+              loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-black/10" />
