@@ -348,6 +348,12 @@ export default function ClientPortalRefined() {
   const [currentPage, setCurrentPage] = useState(initialFilters.currentPage);
   const [venderOpen, setVenderOpen] = useState(false);
   const [catalogPhotoIndexes, setCatalogPhotoIndexes] = useState<Record<number, number>>({});
+  // A tira de miniaturas só é montada quando o usuário interage com o card (hover/foco/toque): montar a
+  // tira de todos os cards dispara centenas de requisições de foto na abertura da página.
+  const [openStripIds, setOpenStripIds] = useState<Record<number, boolean>>({});
+  const openCatalogStrip = (propertyId: number) => {
+    setOpenStripIds((current) => (current[propertyId] ? current : { ...current, [propertyId]: true }));
+  };
   // Re-renderiza quando alguma foto falha, para ela sair dos cards em vez de ficar como imagem quebrada.
   useImageFailures();
   const [leadModalProperty, setLeadModalProperty] = useState<Property | null>(null);
@@ -784,6 +790,7 @@ export default function ClientPortalRefined() {
 
   const handleCatalogPhotoChange = (propertyId: number, direction: 'next' | 'prev', total: number) => {
     if (total <= 1) return;
+    openCatalogStrip(propertyId);
     setCatalogPhotoIndexes((current) => {
       const base = current[propertyId] ?? 0;
       const next = direction === 'next'
@@ -1347,8 +1354,8 @@ export default function ClientPortalRefined() {
           <img
             src="/images/portal-hero.jpg"
             alt="Imóveis de alto padrão"
-            width={1920}
-            height={1274}
+            width={1600}
+            height={1062}
             fetchPriority="high"
             className="parallax-bg absolute left-0 w-full object-cover opacity-60"
             style={{ height: '160%', top: '-30%', willChange: 'transform' }}
@@ -1544,7 +1551,12 @@ export default function ClientPortalRefined() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.35, delay: Math.min(index * 0.04, 0.2) }}
               >
-                <div className={`relative ${portalTemplate.catalogMode === 'list' ? 'h-64 md:h-full' : portalTemplate.cardImage}`}>
+                <div
+                  className={`relative ${portalTemplate.catalogMode === 'list' ? 'h-64 md:h-full' : portalTemplate.cardImage}`}
+                  onMouseEnter={() => openCatalogStrip(property.id)}
+                  onFocus={() => openCatalogStrip(property.id)}
+                  onTouchStart={() => openCatalogStrip(property.id)}
+                >
                   {activeImage
                     ? <PropertyImage src={activeImage} thumb={640} priority={index < 3 && activePhotoIndex === 0} alt={property.titulo} className="w-full h-full object-cover transition duration-700 group-hover:scale-105" loading="lazy" />
                     : <PropertyImagePlaceholder />}
@@ -1569,6 +1581,7 @@ export default function ClientPortalRefined() {
                       >
                         <ChevronRight className="h-4 w-4" />
                       </button>
+                      {openStripIds[property.id] && (
                       <div className="property-gallery-scrollbar absolute bottom-3 left-3 right-3 flex items-center gap-1.5 overflow-x-auto overflow-y-hidden rounded-2xl bg-black/32 px-2 py-2 backdrop-blur-md">
                         {images.map((thumbImage, imageIndex) => (
                           <button
@@ -1582,6 +1595,7 @@ export default function ClientPortalRefined() {
                           </button>
                         ))}
                       </div>
+                      )}
                     </>
                   )}
                 </div>
