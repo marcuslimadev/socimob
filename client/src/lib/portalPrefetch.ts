@@ -22,6 +22,14 @@ function isPortalHome(): boolean {
 export function startPortalPrefetch(): void {
   if (pending || !isPortalHome()) return;
   pending = api.get('/portal/imoveis');
+
+  // O hero é o maior elemento da primeira dobra: começa a baixar já, sem esperar a página montar.
+  const link = document.createElement('link');
+  link.rel = 'preload';
+  link.as = 'image';
+  link.href = '/images/portal-hero.jpg';
+  link.setAttribute('fetchpriority', 'high');
+  document.head.appendChild(link);
   // Evita "unhandled rejection" se a página nunca consumir; quem consome trata o erro.
   pending.catch(() => {});
 }
