@@ -7,6 +7,7 @@ import { fetchTenantBranding, TenantBranding } from '@/lib/tenantBranding';
 import { getPortalTemplate } from '@/lib/portalTemplates';
 import { collectPropertyImages, dropFailedImages, useImageFailures } from '@/lib/propertyImages';
 import { PropertyImage, PropertyImagePlaceholder } from '@/components/PropertyImage';
+import { takePortalPrefetch } from '@/lib/portalPrefetch';
 
 const PORTAL_RETURN_STATE_KEY = 'portal:return-state';
 const PROPERTIES_PER_PAGE = 12;
@@ -455,7 +456,13 @@ export default function ClientPortalRefined() {
     const loadProperties = async () => {
       try {
         setLoading(true);
-        const response = await api.get('/portal/imoveis');
+        let response;
+        try {
+          response = await (takePortalPrefetch() ?? api.get('/portal/imoveis'));
+        } catch (prefetchError) {
+          // A pré-busca do boot falhou: tenta uma vez de novo pelo caminho normal.
+          response = await api.get('/portal/imoveis');
+        }
         const data = response.data?.data || response.data || [];
         const items = Array.isArray(data)
           ? data.filter((property) => collectPropertyImages(property).length > 0)
@@ -1099,6 +1106,8 @@ export default function ClientPortalRefined() {
   if (loading) {
     return (
       <div className="portal-public min-h-screen flex items-center justify-center" style={{ backgroundColor: '#0f172a' }}>
+        {/* Baixa o hero enquanto a lista de imóveis carrega: ele é o maior elemento da primeira dobra. */}
+        <link rel="preload" as="image" href="/images/portal-hero.jpg" fetchPriority="high" />
         <motion.div
           className="w-12 h-12 rounded-full border-4 border-white/20"
           style={{ borderTopColor: secondary }}

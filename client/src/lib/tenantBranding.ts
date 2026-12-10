@@ -27,16 +27,38 @@ export interface TenantBranding {
   office_hours?: string;
 }
 
-export const fetchTenantBranding = async (): Promise<TenantBranding | null> => {
-  try {
-    const response = await fetch("/api/portal/config", {
-      headers: {
-        "X-Tenant-Domain": window.location.hostname,
-      },
+let portalConfigRequest: { promise: Promise<any>; at: number } | null = null;
+
+/**
+ * Payload bruto de /api/portal/config. Requisições feitas em até 10 s compartilham a mesma resposta:
+ * o boot (main.tsx) e a página pediam o mesmo endpoint duas vezes em série.
+ */
+export const fetchPortalConfigPayload = (): Promise<any> => {
+  const now = Date.now();
+  if (portalConfigRequest && now - portalConfigRequest.at < 10000) {
+    return portalConfigRequest.promise;
+  }
+
+  const promise = fetch("/api/portal/config", {
+    headers: {
+      "X-Tenant-Domain": window.location.hostname,
+    },
+  })
+    .then((response) => (response.ok ? response.json() : null))
+    .catch(() => null)
+    .then((payload) => {
+      if (!payload && portalConfigRequest?.promise === promise) portalConfigRequest = null;
+      return payload;
     });
 
-    if (!response.ok) return null;
-    const payload = await response.json();
+  portalConfigRequest = { promise, at: now };
+  return promise;
+};
+
+export const fetchTenantBranding = async (): Promise<TenantBranding | null> => {
+  try {
+    const payload = await fetchPortalConfigPayload();
+    if (!payload) return null;
     const data = payload?.data || payload?.tenant || payload || null;
 
     // Ensure logo_url is properly set

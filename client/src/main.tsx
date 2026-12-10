@@ -1,6 +1,8 @@
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
+import { fetchPortalConfigPayload } from "./lib/tenantBranding";
+import { startPortalPrefetch } from "./lib/portalPrefetch";
 
 const TENANT_HOST = typeof window !== "undefined" ? window.location.hostname : "default";
 const TENANT_BRANDING_CACHE_KEY = `tenant_branding_cache:${TENANT_HOST}`;
@@ -115,14 +117,8 @@ const applyTenantBranding = async () => {
       }
     }
 
-    const response = await fetch("/api/portal/config", {
-      headers: {
-        "X-Tenant-Domain": window.location.hostname,
-      },
-    });
-
-    if (!response.ok) return;
-    const payload = await response.json();
+    const payload = await fetchPortalConfigPayload();
+    if (!payload) return;
     const data = payload?.data || payload?.tenant || payload;
 
     applyBrandingToDocument(data);
@@ -209,6 +205,9 @@ if (typeof window !== "undefined") {
 
 const bootstrap = async () => {
   const tenantBootstrapTimeoutMs = 2500;
+
+  // Lista de imóveis em paralelo com o /config (a home só aparece depois que ela chega).
+  startPortalPrefetch();
 
   await Promise.race([
     applyTenantBranding(),
