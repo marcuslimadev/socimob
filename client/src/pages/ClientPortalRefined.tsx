@@ -332,6 +332,8 @@ export default function ClientPortalRefined() {
   const [tenant, setTenant] = useState<TenantConfig | null>(null);
   const [properties, setProperties] = useState<Property[]>([]);
   const [loading, setLoading] = useState(true);
+  // Marca/cores do tenant carregadas: a página só aparece depois disso (evita piscar com o tema padrão).
+  const [tenantReady, setTenantReady] = useState(false);
   const [searchTerm] = useState(initialFilters.searchTerm);
   const [businessType, setBusinessType] = useState(initialFilters.businessType);
   const [propertyType, setPropertyType] = useState(initialFilters.propertyType);
@@ -447,6 +449,7 @@ export default function ClientPortalRefined() {
     const loadTenant = async () => {
       const branding = await fetchTenantBranding();
       setTenant((branding as TenantConfig) || null);
+      setTenantReady(true);
     };
 
     loadTenant();
@@ -1103,11 +1106,9 @@ export default function ClientPortalRefined() {
     );
   };
 
-  if (loading) {
+  if (!tenantReady) {
     return (
       <div className="portal-public min-h-screen flex items-center justify-center" style={{ backgroundColor: '#0f172a' }}>
-        {/* Baixa o hero enquanto a lista de imóveis carrega: ele é o maior elemento da primeira dobra. */}
-        <link rel="preload" as="image" href="/images/portal-hero.jpg" fetchPriority="high" />
         <motion.div
           className="w-12 h-12 rounded-full border-4 border-white/20"
           style={{ borderTopColor: secondary }}
@@ -1465,7 +1466,23 @@ export default function ClientPortalRefined() {
           </div>
         </div>
 
-        {portalTemplate.catalogMode === 'datatable' ? (
+        {loading && (
+          <div className={catalogGridClass} aria-busy="true" aria-label="Carregando imóveis">
+            {Array.from({ length: 8 }).map((_, index) => (
+              <div key={index} className={`animate-pulse overflow-hidden ${portalTemplate.card}`}>
+                <div className={`bg-slate-200 ${portalTemplate.cardImage}`} />
+                <div className="space-y-3 p-4 sm:p-5">
+                  <div className="h-4 w-3/4 rounded bg-slate-200" />
+                  <div className="h-3 w-1/2 rounded bg-slate-200" />
+                  <div className="h-6 w-1/3 rounded bg-slate-200" />
+                  <div className="h-10 w-full rounded-xl bg-slate-200" />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {loading ? null : portalTemplate.catalogMode === 'datatable' ? (
           <div className="mt-2 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
             <div className="border-b border-slate-100 bg-slate-50/80 px-3 py-3 sm:px-4">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -1645,7 +1662,7 @@ export default function ClientPortalRefined() {
         </div>
         )}
 
-        {filteredProperties.length === 0 && (
+        {!loading && filteredProperties.length === 0 && (
           <div className="mt-8 rounded-2xl border border-dashed border-black/20 bg-white/70 px-6 py-10 text-center text-sm text-slate-600">
             Nenhum imóvel encontrado com os filtros informados.
           </div>
